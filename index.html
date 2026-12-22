@@ -134,14 +134,14 @@ const LOGO=`<svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="
 const ico=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">${d}</svg>`;
 
 /* ===== FIREBASE: الصق إعدادات مشروعك هنا ===== */
-const FIREBASE_CONFIG={apiKey:"",authDomain:"",projectId:"",appId:""}, ADMIN_EMAIL="admin@desmond.com";
+const FIREBASE_CONFIG={apiKey:"AIzaSyCK3-7Yz4As9pT-DaM_3fMntXwaz-Ajtl4",authDomain:"desmond-ae2f8.firebaseapp.com",projectId:"desmond-ae2f8",storageBucket:"desmond-ae2f8.firebasestorage.app",messagingSenderId:"657071601526",appId:"1:657071601526:web:cc9b988a7bc9255cff6c57"}, ADMIN_EMAIL="admin@desmond.com";
 const FB=!!(FIREBASE_CONFIG.apiKey&&window.firebase);let fs,auth;
 if(FB){firebase.initializeApp(FIREBASE_CONFIG);fs=firebase.firestore();auth=firebase.auth()}
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const DB={
-async all(c){if(!FB)return Object.values(load('dsm2_'+c,{}));return(await fs.collection(c).get()).docs.map(d=>{try{return{...JSON.parse(d.data().json),id:d.id}}catch{return null}}).filter(Boolean)},
-async set(c,id,o){if(FB)return fs.collection(c).doc(id).set({json:JSON.stringify(o)});const m=load('dsm2_'+c,{});m[id]=o;localStorage.setItem('dsm2_'+c,JSON.stringify(m))},
+async all(c,pub){if(!FB)return Object.values(load('dsm2_'+c,{}));let q=fs.collection(c);if(pub)q=q.where('published','==',true);return(await q.get()).docs.map(d=>({...d.data(),id:d.id}))},
+async set(c,id,o){if(FB)return fs.collection(c).doc(id).set(o);const m=load('dsm2_'+c,{});m[id]=o;localStorage.setItem('dsm2_'+c,JSON.stringify(m))},
 async del(c,id){if(FB)return fs.collection(c).doc(id).delete();const m=load('dsm2_'+c,{});delete m[id];save('dsm2_'+c,m)}};
 
 /* ===== DEFAULTS (كلها تتعدل من لوحة التحكم) ===== */
@@ -154,7 +154,7 @@ details:['Details','التفاصيل'],fabricL:['Fabric','الخامة'],careL:[
 fname:['Full name','الاسم بالكامل'],phone:['Phone number','رقم الموبايل'],city:['Governorate / City','المحافظة أو المدينة'],address:['Detailed address','العنوان بالتفصيل'],notes:['Notes (optional)','ملاحظات (اختياري)'],coupon:['Discount code','كود الخصم'],cod:['Payment: cash on delivery','الدفع عند الاستلام'],
 confirm:['Confirm order','تأكيد الطلب'],wait:['Confirming your order…','جاري تأكيد طلبك…'],ok:['Your order is confirmed','تم تأكيد طلبك'],shipping:['Shipping','الشحن'],discount:['Discount','الخصم'],total:['Total','المبلغ النهائي'],err:['Something went wrong. Please try again.','حدث خطأ، حاول مرة أخرى.'],wa:['WhatsApp us','كلمنا واتساب'],shipNote:['Shipping is added at checkout.','يُضاف الشحن عند إتمام الطلب.']});
 const S={lang:'ar',cur:'EGP',rates:{EGP:50,USD:1,SAR:3.75,EUR:.92},free:7500,countries:'Egypt|مصر|EGP|80\nSaudi Arabia|السعودية|SAR|900\nOther|دولة أخرى|USD|1500',whatsapp:'',coupon:'',off:10,olive:'#46503D',gold:'#B89A5A',dark:'#0F1115',light:'#F8F7F4',hide:{},logo:'',hero:''};
-let products=PRODUCTS.map((p,i)=>({id:p.id,sku:p.id,type:p.art,cat:p.cat,name:p.name,desc:p.desc,details:['',''],fabric:['72% polyester, 21% rayon, 7% spandex','٧٢٪ بوليستر، ٢١٪ رايون، ٧٪ سباندكس'],care:['Machine wash cold, tumble dry low.','غسيل بارد وتجفيف هادئ.'],price:[4900,2600,2900,4900,1900,900][i],priceTop:p.art==='set'?2600:0,pricePant:p.art==='set'?2900:0,old:0,sizes:p.art==='sock'?'S/M,L/XL':'XS,S,M,L,XL,XXL',colors:Object.keys(COLORS),images:[],stock:true}));
+let products=PRODUCTS.map((p,i)=>({id:p.id,sku:p.id,type:p.art,cat:p.cat,name:p.name,desc:p.desc,details:['',''],fabric:['72% polyester, 21% rayon, 7% spandex','٧٢٪ بوليستر، ٢١٪ رايون، ٧٪ سباندكس'],care:['Machine wash cold, tumble dry low.','غسيل بارد وتجفيف هادئ.'],price:[4900,2600,2900,4900,1900,900][i],priceTop:p.art==='set'?2600:0,pricePant:p.art==='set'?2900:0,old:0,sizes:p.art==='sock'?'S/M,L/XL':'XS,S,M,L,XL,XXL',colors:Object.keys(COLORS),images:[],stock:true,published:true}));
 let seeded=false,state,authed=false,tab='orders',editing=null,orders=[],texts=[];
 const SEL={};
 const $=s=>document.querySelector(s);
@@ -236,11 +236,11 @@ const box=(name,label,on,val='1')=>`<label class="chk"><input type="checkbox" na
 const PF=[['sku','كود المنتج'],['name0','الاسم إنجليزي'],['name1','الاسم عربي'],['desc0','وصف مختصر EN','area'],['desc1','وصف مختصر عربي','area'],['details0','التفاصيل EN','area'],['details1','التفاصيل عربي','area'],['fabric0','الخامة EN'],['fabric1','الخامة عربي'],['care0','العناية EN'],['care1','العناية عربي'],['price','السعر بالجنيه (الطقم كامل لو طقم)','number'],['priceTop','سعر التوب لوحده (0 = مش متاح)','number'],['pricePant','سعر البنطلون لوحده (0 = مش متاح)','number'],['old','السعر قبل الخصم','number'],['sizes','المقاسات (بينهم فاصلة)']];
 const pget=(p,k)=>/\d$/.test(k)?p[k.slice(0,-1)]?.[k.slice(-1)]:p[k];
 function readProduct(f){const d=new FormData(f);for(const[k]of PF){const v=d.get(k);if(/\d$/.test(k)){const a=k.slice(0,-1);editing[a]=[...(editing[a]||['',''])];editing[a][k.slice(-1)]=v}else editing[k]=/^(price|old)/.test(k)?+v||0:v}
-editing.type=d.get('type');editing.cat=d.getAll('cat');editing.colors=d.getAll('colors');editing.stock=d.has('stock')}
+editing.type=d.get('type');editing.cat=d.getAll('cat');editing.colors=d.getAll('colors');editing.stock=d.has('stock');editing.published=d.has('published')}
 function pform(){const p=editing;return `<form data-f="product">${PF.map(([k,l,ty])=>fld(k,l,pget(p,k),ty)).join('')}
 <label>النوع<select name="type">${[['set','طقم'],['top','توب'],['pant','بنطلون'],['under','أندر سكرب'],['sock','جوارب']].map(([v,n])=>`<option value="${v}" ${p.type===v?'selected':''}>${n}</option>`).join('')}</select></label>
 <div class="row">القسم: ${[['men','رجالي'],['women','حريمي'],['sets','أطقم'],['gear','مستلزمات']].map(([v,n])=>box('cat',n,p.cat.includes(v),v)).join('')}</div>
-<div class="row">الألوان: ${Object.entries(COLORS).map(([v,c])=>box('colors',esc(c[2]),p.colors.includes(v),v)).join('')}</div>${box('stock','متاح للبيع',p.stock)}
+<div class="row">الألوان: ${Object.entries(COLORS).map(([v,c])=>box('colors',esc(c[2]),p.colors.includes(v),v)).join('')}</div>${box('stock','متاح للبيع',p.stock)}${box('published','منشور في المتجر',p.published!==false)}
 <label>صور المنتج (لحد 5)<input type="file" accept="image/*" multiple data-up="product"></label><div class="row thumbs">${p.images.map((x,i)=>`<button type="button" data-a="delimg" data-v="${i}" title="حذف"><img src="${x}" alt="">✕</button>`).join('')}</div>
 <button class="btn solid">حفظ المنتج</button><button type="button" class="btn" data-a="cancel">إلغاء</button></form>`}
 const views={
@@ -277,7 +277,7 @@ if(a==='rm'){state.cart.splice(i,1);bag()}
 if(a==='checkout'){open_('modal');$('#modal').innerHTML=`<form data-f="order">${input('fname','fname')}${input('phone','phone','tel')}${input('city','city')}${input('address','address')}<textarea name="notes" placeholder="${t('notes')}"></textarea>${input('coupon','coupon')}<div id="sum">${summary()}</div><small>${t('cod')}</small><button class="btn solid">${t('confirm')}</button><button type="button" data-a="close">${t('close')}</button></form>`}
 if(a==='tab'){tab=v;editing=null;v==='orders'?refresh():admin()}
 if(a==='logout'){authed=false;orders=[];if(FB)await auth.signOut();admin()}
-if(a==='edit'){editing=structuredClone(find(i)||{id:ref('P'),sku:'',type:'set',cat:['men','sets'],name:['',''],desc:['',''],price:0,priceTop:0,pricePant:0,old:0,sizes:'XS,S,M,L,XL,XXL',colors:Object.keys(COLORS),images:[],stock:true});admin()}
+if(a==='edit'){editing=structuredClone(find(i)||{id:ref('P'),sku:'',type:'set',cat:['men','sets'],name:['',''],desc:['',''],price:0,priceTop:0,pricePant:0,old:0,sizes:'XS,S,M,L,XL,XXL',colors:Object.keys(COLORS),images:[],stock:true,published:true});admin()}
 if(a==='cancel'){editing=null;admin()}
 if(a==='delimg'){readProduct(el.form);editing.images.splice(v,1);admin()}
 if(a==='clear'){S[v]='';await putSite().catch(fail);admin()}
@@ -302,9 +302,10 @@ S.hide=Object.fromEntries(fd.getAll('hide').map(x=>[x,true]));if(!S.rates[S.cur]
 const rows=d.palette.split('\n').map(x=>x.split('|').map(s=>s.trim())).filter(x=>x.length===4&&/^[\w-]+$/.test(x[0]));if(rows.length){Object.keys(COLORS).forEach(c=>delete COLORS[c]);rows.forEach(([c,...r])=>COLORS[c]=r)}
 await seed();await putSite();admin();alert('تم الحفظ')}}catch{fail()}});
 window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#admin'){render();scrollTo(0,0);if(authed)refresh();return}render();const el=/^#[a-z0-9]+$/.test(h)&&$(h);el?el.scrollIntoView():scrollTo(0,0)});
-(async()=>{try{const c=(await DB.all('content'))[0];if(c){Object.assign(S,c.S);Object.assign(TRANSLATIONS,c.T);Object.assign(FABRIC_TECH,c.F);LOOKS.splice(0,LOOKS.length,...c.K);Object.keys(COLORS).forEach(k=>delete COLORS[k]);Object.assign(COLORS,c.C);if(c.seeded){seeded=true;products=await DB.all('products')}}}catch(e){console.error(e)}
+(async()=>{try{const c=(await DB.all('content'))[0];if(c){Object.assign(S,c.S);Object.assign(TRANSLATIONS,c.T);Object.assign(FABRIC_TECH,c.F);LOOKS.splice(0,LOOKS.length,...c.K);Object.keys(COLORS).forEach(k=>delete COLORS[k]);Object.assign(COLORS,c.C);if(c.seeded){seeded=true;products=await DB.all('products',true)}}}catch(e){console.error(e)}
 state={lang:load('dsm2_lang',S.lang),cur:load('dsm2_cur',S.cur),country:load('dsm2_country',0),cart:load('dsm2_cart',[]),filter:'all',tech:'p0'};render();
-if(FB)auth.onAuthStateChanged(u=>{if(u?.email===ADMIN_EMAIL){authed=true;if(location.hash==='#admin')refresh()}})})();
+if(FB)auth.onAuthStateChanged(async u=>{if(u?.email===ADMIN_EMAIL){authed=true;try{products=await DB.all('products')}catch{}if(location.hash==='#admin')refresh()}})})();
 </script>
 </body>
 </html>
+
